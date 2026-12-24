@@ -368,7 +368,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_reflow_text.py`.
 
-- [ ] 12. Orden de lectura
+- [x] 12. Orden de lectura
 
   **Depende de:** 0. **Referencias:** §5.17, §6.4.
 
