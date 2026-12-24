@@ -70,7 +70,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Hecho cuando** todos los comandos anteriores funcionan y `uv.lock` existe.
 
-- [ ] 1. Fábrica de PDFs de prueba y utilidades para inspeccionar EPUB
+- [x] 1. Fábrica de PDFs de prueba y utilidades para inspeccionar EPUB
 
   **Depende de:** 0. **Referencias:** §10.1, §10.2.
 
