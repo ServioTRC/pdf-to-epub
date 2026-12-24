@@ -76,3 +76,13 @@ def test_render_clip_respects_max_dpi(comic_page: pymupdf.Page) -> None:
     assert result is not None
     assert result.width <= 42
     assert result.height <= 42
+
+
+def test_render_clip_never_exceeds_max_side(comic_page: pymupdf.Page) -> None:
+    """MuPDF redondea el recorte hacia fuera; el lado mayor no debe pasar de max_side (R4.6)."""
+    for k in range(40):
+        clip = pymupdf.Rect(10.3 + k * 0.37, 20.7, 350.1 + k * 0.53, 190.9)
+        result = render_clip(comic_page, clip, 1264)
+        assert result is not None
+        assert max(result.width, result.height) <= 1264, (k, result.width, result.height)
+        assert max(result.width, result.height) >= 1262

@@ -68,6 +68,15 @@ def render_clip(
     pix = page.get_pixmap(
         matrix=pymupdf.Matrix(zoom, zoom), clip=clip, colorspace=colorspace, alpha=False
     )
+    # MuPDF redondea los bordes del recorte hacia fuera y puede pasarse 1 px de `max_side`.
+    for _ in range(3):
+        longest = max(pix.width, pix.height)
+        if longest <= max_side:
+            break
+        zoom *= (max_side - 0.5) / longest
+        pix = page.get_pixmap(
+            matrix=pymupdf.Matrix(zoom, zoom), clip=clip, colorspace=colorspace, alpha=False
+        )
     if pix.width < 2 or pix.height < 2:
         return None
     data = encode_jpeg(pix, quality)
