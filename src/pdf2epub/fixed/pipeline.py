@@ -11,6 +11,7 @@ abierto por proceso).
 from __future__ import annotations
 
 import multiprocessing
+import signal
 import tempfile
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -57,9 +58,15 @@ def part_output_path(out_path: Path, part: int, total: int) -> Path:
     return out_path.with_name(f"{out_path.stem}_parte{part}de{total}.epub")
 
 
-def _init_worker(pdf_path: str) -> None:
-    """Inicializador de cada proceso hijo: abre el PDF y silencia los mensajes de MuPDF."""
+def _init_worker(pdf_path: str, ignore_sigint: bool = False) -> None:
+    """Inicializador de cada proceso hijo: abre el PDF y silencia los mensajes de MuPDF.
+
+    Con ``ignore_sigint`` (solo en los procesos hijos del pool), Ctrl+C lo
+    gestiona el proceso principal, sin que cada hijo imprima su propia traza.
+    """
     global _WORKER_DOC
+    if ignore_sigint:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
     pymupdf.TOOLS.mupdf_display_errors(False)
     pymupdf.TOOLS.mupdf_display_warnings(False)
     _WORKER_DOC = pymupdf.open(pdf_path, filetype="pdf")
@@ -121,18 +128,19 @@ def render_pages(
                 _WORKER_DOC = None
         else:
             ctx = multiprocessing.get_context("spawn")
-            with ProcessPoolExecutor(
+            executor = ProcessPoolExecutor(
                 max_workers=jobs,
                 mp_context=ctx,
                 initializer=_init_worker,
-                initargs=(str(pdf_path),),
-            ) as executor:
-                futures = {
-                    executor.submit(
-                        _render_page_task, index, box_w, box_h, grayscale, quality, str(img_dir)
-                    ): index
-                    for index in indices
-                }
+                initargs=(str(pdf_path), True),
+            )
+            futures = {
+                executor.submit(
+                    _render_page_task, index, box_w, box_h, grayscale, quality, str(img_dir)
+                ): index
+                for index in indices
+            }
+            try:
                 for future in as_completed(futures):
                     index = futures[future]
                     try:
@@ -142,6 +150,11 @@ def render_pages(
                             f"Error al renderizar la página {index + 1}: {exc}"
                         ) from exc
                     progress.advance()
+            except BaseException:
+                # Un fallo de página o un Ctrl+C: no esperamos a las páginas pendientes.
+                executor.shutdown(wait=False, cancel_futures=True)
+                raise
+            executor.shutdown(wait=True)
         return [results[i] for i in indices]
     finally:
         progress.finish()
@@ -333,19 +346,26 @@ def convert_fixed(
         total = len(ranges)
         cover = pages[0]
         written: list[Path] = []
-        for part_num, (start, end) in enumerate(ranges, start=1):
-            part_pages = pages[start:end]
-            part_meta_value = part_meta(meta, part_num, total) if total > 1 else meta
-            pkg = build_fixed_package(
-                part_meta_value,
-                part_pages,
-                img_dir,
-                part=part_num,
-                parts=total,
-                cover=cover,
-                outline_entries=outline_entries,
-            )
-            out_part = part_output_path(out_path, part_num, total)
-            write_epub(pkg, out_part)
-            written.append(out_part)
+        try:
+            for part_num, (start, end) in enumerate(ranges, start=1):
+                part_pages = pages[start:end]
+                part_meta_value = part_meta(meta, part_num, total) if total > 1 else meta
+                pkg = build_fixed_package(
+                    part_meta_value,
+                    part_pages,
+                    img_dir,
+                    part=part_num,
+                    parts=total,
+                    cover=cover,
+                    outline_entries=outline_entries,
+                )
+                out_part = part_output_path(out_path, part_num, total)
+                write_epub(pkg, out_part)
+                written.append(out_part)
+        except BaseException:
+            # Si falla una parte (incluido un Ctrl+C), no dejamos el libro a medias:
+            # se borran las partes que esta llamada ya había escrito.
+            for p in written:
+                p.unlink(missing_ok=True)
+            raise
         return written

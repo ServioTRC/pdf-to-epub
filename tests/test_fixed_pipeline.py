@@ -305,6 +305,60 @@ def test_convert_fixed_parts(tmp_path):
     assert result_single[0].stat().st_size > 0
 
 
+def test_convert_fixed_parts_cleans_up_on_write_failure(tmp_path, monkeypatch):
+    """Si falla la escritura de la parte 2, no debe quedar ningún EPUB a medias."""
+    import pdf2epub.fixed.pipeline as pipeline_module
+
+    pdf_path = tmp_path / "comic.pdf"
+    make_comic_pdf(pdf_path, n_pages=6)
+    options_single = _options(max_part_bytes=0)
+    meta = _meta_for(pdf_path, options_single)
+
+    out_single = tmp_path / "single" / "comic.epub"
+    result_single = convert_fixed(
+        pdf_path, out_single, options_single, meta, Progress(enabled=False)
+    )
+    size_single = result_single[0].stat().st_size
+    budget = size_single // 2 + 20_000
+
+    real_write_epub = pipeline_module.write_epub
+    calls = {"n": 0}
+
+    def _write_epub_fail_second(pkg, out_part):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("fallo simulado al escribir la parte 2")
+        return real_write_epub(pkg, out_part)
+
+    monkeypatch.setattr(pipeline_module, "write_epub", _write_epub_fail_second)
+
+    options_multi = _options(max_part_bytes=budget)
+    out_dir = tmp_path / "multi"
+    out_multi = out_dir / "comic.epub"
+
+    with pytest.raises(RuntimeError, match="fallo simulado"):
+        convert_fixed(pdf_path, out_multi, options_multi, meta, Progress(enabled=False))
+
+    assert list(out_dir.glob("*_parte*de*.epub")) == []
+
+
+def test_render_pages_multiprocess_page_error(tmp_path):
+    """Con jobs=2, una página fuera de rango debe convertirse en Pdf2EpubError."""
+    from pdf2epub.errors import Pdf2EpubError
+
+    pdf_path = tmp_path / "comic.pdf"
+    make_comic_pdf(pdf_path, n_pages=2)
+
+    with pytest.raises(Pdf2EpubError):
+        render_pages(
+            pdf_path,
+            [0, 99],
+            tmp_path / "images",
+            _options(jobs=2),
+            Progress(enabled=False),
+        )
+
+
 @pytest.mark.epubcheck
 def test_convert_fixed_comic_epubcheck(tmp_path, epubcheck):
     pdf_path = tmp_path / "comic.pdf"
