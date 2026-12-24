@@ -144,7 +144,14 @@ def line_from_spans(spans: Sequence[dict]) -> Line | None:
         max(sp["bbox"][2] for sp in kept),
         max(sp["bbox"][3] for sp in kept),
     )
-    return Line(bbox=bbox, runs=merge_runs(runs), size=max(sp["size"] for sp in kept))
+    big = max(kept, key=lambda sp: sp["size"])
+    baseline = big["origin"][1] if "origin" in big else None
+    return Line(
+        bbox=bbox,
+        runs=merge_runs(runs),
+        size=max(sp["size"] for sp in kept),
+        baseline=baseline,
+    )
 
 
 def _rstrip_runs(runs: list[Run]) -> None:
@@ -210,16 +217,34 @@ def join_lines(lines: Sequence[Sequence[Run]]) -> list[Run]:
 
 
 def split_paragraphs(lines: Sequence[Line], box_x1: float) -> list[list[Line]]:
-    """Divide las líneas de una caja de texto en párrafos (§6.6)."""
+    """Divide las líneas de una caja de texto en párrafos (§6.6).
+
+    Las cajas de línea de PyMuPDF Layout se ajustan a los glifos: una línea sin
+    descendentes queda unos puntos más baja que las demás, así que el hueco entre
+    cajas no es fiable para separar párrafos. Si todas las líneas traen `baseline`,
+    se usa la distancia entre líneas base (que no depende de ascendentes ni
+    descendentes); si no, se recurre a la regla antigua basada en el hueco entre
+    cajas.
+    """
     if len(lines) <= 1:
         return [list(lines)]
-    h = statistics.median(ln.bbox[3] - ln.bbox[1] for ln in lines)
+    if all(ln.baseline is not None for ln in lines):
+        pitches = [
+            cur.baseline - prev.baseline for prev, cur in zip(lines, lines[1:], strict=False)
+        ]
+        ref = min(statistics.median(pitches), 1.75 * max(ln.size for ln in lines))
+        breaks = [p > 1.3 * ref for p in pitches]
+    else:
+        h = statistics.median(ln.bbox[3] - ln.bbox[1] for ln in lines)
+        breaks = [
+            cur.bbox[1] - prev.bbox[3] > 0.5 * h
+            for prev, cur in zip(lines, lines[1:], strict=False)
+        ]
     paras: list[list[Line]] = [[lines[0]]]
-    for prev, cur in zip(lines, lines[1:], strict=False):
-        gap = cur.bbox[1] - prev.bbox[3]
+    for k, (prev, cur) in enumerate(zip(lines, lines[1:], strict=False)):
         prev_text = runs_text(prev.runs).rstrip()
         short = prev.bbox[2] < box_x1 - 3 * prev.size
-        if gap > 0.5 * h or (short and prev_text[-1:] in TERMINAL_CHARS):
+        if breaks[k] or (short and prev_text[-1:] in TERMINAL_CHARS):
             paras.append([cur])
         else:
             paras[-1].append(cur)

@@ -31,14 +31,24 @@ def _span(
     font: str = "Arial",
     y0: float = 0.0,
     y1: float = 12.0,
+    origin: tuple[float, float] | None = None,
 ) -> dict:
-    return {"text": text, "size": size, "flags": flags, "font": font, "bbox": (x0, y0, x1, y1)}
+    span = {"text": text, "size": size, "flags": flags, "font": font, "bbox": (x0, y0, x1, y1)}
+    if origin is not None:
+        span["origin"] = origin
+    return span
 
 
 def _line(
-    runs: list[Run], *, y0: float = 0.0, height: float = 12.0, x1: float = 300.0, size: float = 10.0
+    runs: list[Run],
+    *,
+    y0: float = 0.0,
+    height: float = 12.0,
+    x1: float = 300.0,
+    size: float = 10.0,
+    baseline: float | None = None,
 ) -> Line:
-    return Line(bbox=(0.0, y0, x1, y0 + height), runs=runs, size=size)
+    return Line(bbox=(0.0, y0, x1, y0 + height), runs=runs, size=size, baseline=baseline)
 
 
 # --- normalize_text --------------------------------------------------------
@@ -123,6 +133,22 @@ def test_line_from_spans_bbox_and_size():
     assert line.size == 12.0
 
 
+def test_line_from_spans_baseline_from_largest_span_origin():
+    s1 = _span("foo", 10, 60, size=8.0, origin=(10.0, 18.0))
+    s2 = _span("bar", 60, 110, size=12.0, origin=(60.0, 20.0))
+    line = line_from_spans([s1, s2])
+    assert line is not None
+    assert line.baseline == 20.0
+
+
+def test_line_from_spans_baseline_none_without_origin():
+    s1 = _span("foo", 10, 60, size=8.0)
+    s2 = _span("bar", 60, 110, size=12.0)
+    line = line_from_spans([s1, s2])
+    assert line is not None
+    assert line.baseline is None
+
+
 # --- join_lines --------------------------------------------------------
 
 
@@ -202,6 +228,48 @@ def test_split_paragraphs_short_terminal_line_splits():
 def test_split_paragraphs_single_line():
     lines = [_line([Run("sola")])]
     assert split_paragraphs(lines, box_x1=300.0) == [lines]
+
+
+def test_split_paragraphs_baseline_small_pitch_stays_together():
+    # Como en la enciclopedia: cajas de alturas distintas (ajustadas a los
+    # glifos) pero líneas base regulares cada 15 pt con letra de 9.2 pt.
+    heights = [7.1, 5.6, 9.2]
+    baselines = [100.0, 115.0, 130.0]
+    lines = [
+        _line(
+            [Run(f"linea {i}")],
+            y0=baselines[i] - heights[i],
+            height=heights[i],
+            x1=295.0,
+            size=9.2,
+            baseline=baselines[i],
+        )
+        for i in range(3)
+    ]
+    result = split_paragraphs(lines, box_x1=300.0)
+    assert len(result) == 1
+    assert len(result[0]) == 3
+
+
+def test_split_paragraphs_baseline_large_pitch_splits():
+    baselines = [100.0, 114.0, 128.0, 150.0, 164.0]
+    lines = [
+        _line([Run(f"linea {i}")], y0=b - 10.0, height=12.0, x1=295.0, size=10.0, baseline=b)
+        for i, b in enumerate(baselines)
+    ]
+    result = split_paragraphs(lines, box_x1=300.0)
+    assert len(result) == 2
+    assert [ln.baseline for ln in result[0]] == [100.0, 114.0, 128.0]
+    assert [ln.baseline for ln in result[1]] == [150.0, 164.0]
+
+
+def test_split_paragraphs_baseline_two_lines_split():
+    lines = [
+        _line([Run("uno")], y0=90.0, height=12.0, x1=295.0, size=10.0, baseline=100.0),
+        _line([Run("dos")], y0=120.0, height=12.0, x1=295.0, size=10.0, baseline=130.0),
+    ]
+    result = split_paragraphs(lines, box_x1=300.0)
+    assert len(result) == 2
 
 
 # --- finalize_runs -------------------------------------------------------

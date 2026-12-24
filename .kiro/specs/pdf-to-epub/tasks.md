@@ -361,7 +361,11 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
   - `split_paragraphs`:
     - 4 líneas de 12 pt de alto separadas 2 pt → 1 párrafo;
     - si la tercera empieza 10 pt por debajo de la segunda → 2 párrafos;
-    - si la segunda línea termina en `"."` y su `x1` queda 50 pt antes de `box_x1` (con `size` 10) → el párrafo se corta después de ella.
+    - si la segunda línea termina en `"."` y su `x1` queda 50 pt antes de `box_x1` (con `size` 10) → el párrafo se corta después de ella;
+    - con `baseline` (tamaño 9,2): líneas base cada 15 pt y cajas de alturas 7,1, 5,6 y 9,2 pt (como en la enciclopedia) → 1 párrafo;
+    - con `baseline`: líneas base 100, 114, 128, 150, 164 (tamaño 10) → 2 párrafos, cortando antes de la de 150;
+    - con `baseline`: 2 líneas con líneas base 100 y 130 (tamaño 10) → 2 párrafos.
+  - `line_from_spans` guarda en `baseline` la `y` del `origin` del span más grande, y `None` si los spans no traen `origin`.
   - `finalize_runs([Run("  a  "), Run(" b\u00ad", italic=True)])` → `[Run("a "), Run("b", italic=True)]`.
   - `strip_bullet([Run("• elemento")])` → `[Run("elemento")]`; `strip_bullet([Run("-5 grados")])` no cambia.
   - `merge_runs` une runs de igual estilo y descarta los vacíos.
@@ -412,7 +416,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
   - el texto de los párrafos contiene `"La conversión de documentos requiere reconstruir párrafos completos"`;
   - hay al menos un bloque `figure`.
 
-  `extract_document` sobre `make_hyphenated_pdf`: el texto unido contiene `"conversión"` y `"electrónicos"`.
+  `extract_document` sobre `make_hyphenated_pdf`: hay un solo bloque `paragraph` y su texto contiene `"conversión"` y `"electrónicos"`.
 
   **Verificación:** `uv run pytest -q tests/test_reflow_extract.py`. La primera ejecución puede tardar más porque carga el modelo de Layout.
 

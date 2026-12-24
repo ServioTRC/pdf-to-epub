@@ -31,6 +31,7 @@ class Line:
     bbox: tuple[float, float, float, float]
     runs: list[Run]
     size: float  # tamaño de letra máximo de la línea
+    baseline: float | None = None  # y de la línea base (origin del span más grande); §6.6
 
 
 @dataclass

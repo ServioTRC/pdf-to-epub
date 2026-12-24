@@ -733,6 +733,7 @@ class Line:
     bbox: tuple[float, float, float, float]
     runs: list[Run]
     size: float                      # tamaño de letra máximo de la línea
+    baseline: float | None = None    # y de la línea base (origin del span más grande); §6.6
 
 
 @dataclass
@@ -1108,7 +1109,10 @@ def line_from_spans(spans):
         return None
     bbox = (min(s["bbox"][0] for s in kept), min(s["bbox"][1] for s in kept),
             max(s["bbox"][2] for s in kept), max(s["bbox"][3] for s in kept))
-    return Line(bbox=bbox, runs=merge_runs(runs), size=max(s["size"] for s in kept))
+    big = max(kept, key=lambda s: s["size"])
+    baseline = big["origin"][1] if "origin" in big else None
+    return Line(bbox=bbox, runs=merge_runs(runs), size=max(s["size"] for s in kept),
+                baseline=baseline)
 ```
 
 Ejemplo: dos spans `"Heavy Machinery"` (bbox x1 = 200, size 5.5) y `"ENTERED SERVICE"` (bbox x0 = 230) dan el texto `"Heavy Machinery ENTERED SERVICE"`.
@@ -1165,18 +1169,27 @@ Auxiliares (todos modifican la lista que reciben):
 def split_paragraphs(lines, box_x1):
     if len(lines) <= 1:
         return [list(lines)]
-    h = statistics.median(ln.bbox[3] - ln.bbox[1] for ln in lines)
+    if all(ln.baseline is not None for ln in lines):
+        # Distancia entre líneas base: no depende de ascendentes ni descendentes.
+        pitches = [cur.baseline - prev.baseline for prev, cur in zip(lines, lines[1:])]
+        ref = min(statistics.median(pitches), 1.75 * max(ln.size for ln in lines))
+        breaks = [p > 1.3 * ref for p in pitches]
+    else:
+        # Sin línea base (líneas construidas a mano): hueco entre cajas.
+        h = statistics.median(ln.bbox[3] - ln.bbox[1] for ln in lines)
+        breaks = [cur.bbox[1] - prev.bbox[3] > 0.5 * h for prev, cur in zip(lines, lines[1:])]
     paras = [[lines[0]]]
-    for prev, cur in zip(lines, lines[1:], strict=False):
-        gap = cur.bbox[1] - prev.bbox[3]
+    for k, (prev, cur) in enumerate(zip(lines, lines[1:], strict=False)):
         prev_text = runs_text(prev.runs).rstrip()
         short = prev.bbox[2] < box_x1 - 3 * prev.size
-        if gap > 0.5 * h or (short and prev_text[-1:] in TERMINAL_CHARS):
+        if breaks[k] or (short and prev_text[-1:] in TERMINAL_CHARS):
             paras.append([cur])
         else:
             paras[-1].append(cur)
     return paras
 ```
+
+Las cajas de línea de PyMuPDF Layout se ajustan a los glifos: una línea sin descendentes ("sión de archivos") es unos 2 pt más baja que las demás, y en la enciclopedia el hueco entre cajas (unos 8 pt con letra de 9,2 pt) supera siempre la mitad de la altura. Por eso se compara la distancia entre líneas base con la mediana de la caja, acotada a 1,75 veces el tamaño de letra para que una caja de 2 líneas muy separadas también se corte. Medido: en la página 93 de la enciclopedia, la regla por huecos daba 92 párrafos (uno por línea) y la de líneas base, 8.
 
 Las líneas se usan en el orden recibido; no se reordenan.
 
