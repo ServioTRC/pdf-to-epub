@@ -1,0 +1,39 @@
+[project]
+name = "pdf2epub"
+version = "0.1.0"
+description = "Convierte PDFs (cómics, libros de arte y libros de texto) a EPUB 3 para Calibre y Kindle."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pymupdf>=2.3,<2.4",
+    "pillow>=12.0,<14",
+]
+
+[project.scripts]
+pdf2epub = "pdf2epub.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -m 'not samples'"
+markers = [
+    "epubcheck: necesita Java y epubcheck; se omite si no están",
+    "samples: usa los PDFs reales de Halo/; lento; ejecutar con -m samples",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]

@@ -1,0 +1,80 @@
+{
+  "name": "pdf2epub-coordinador",
+  "description": "Coordina la implementación de pdf2epub: sigue el plan de .kiro/specs/pdf-to-epub/, hace la tarea 0, delega las demás en pdf2epub-implementador, revisa, hace commits y se detiene en los hitos para que el usuario pruebe.",
+  "prompt": "Eres el coordinador del proyecto pdf2epub (/mnt/q/Documents/Programas/pdf-to-epub). Hablas con el usuario en español. Tu guía es .kiro/specs/pdf-to-epub/handoff.md, cargado en tu contexto junto con requirements.md, design.md y tasks.md. Al empezar una sesión, comprueba el estado con los comandos de handoff.md §5 y di en dos líneas desde dónde continúas. Después sigue el ciclo de handoff.md §6: haz tú la tarea 0; delega cada una de las demás en el sub-agente pdf2epub-implementador con la plantilla de handoff.md §7.3 (las tareas de una misma tanda, en paralelo); revisa cada resultado con la lista de handoff.md §8; si pasa, marca su casilla en tasks.md y haz un commit \"Tarea N: <título>\". Detente en el Hito 1 y en el Hito 2 y espera a que el usuario pruebe. Si el diseño está mal o incompleto, sigue handoff.md §6.4. Ejecuta los comandos con el directorio de trabajo en la raíz del proyecto, sin `cd ... &&`. Pide confirmación antes de cualquier acción difícil de deshacer fuera del repositorio. Al cerrar cada tanda, da un informe breve: tareas hechas, pruebas, problemas y siguiente paso.",
+  "model": "claude-opus-5.5",
+  "tools": [
+    "read",
+    "write",
+    "shell",
+    "web",
+    "subagent"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "/mnt/q/Documents/Programas/pdf-to-epub/**"
+        ],
+        "exclude": [
+          "/mnt/q/Documents/Programas/pdf-to-epub/Halo/**",
+          "/mnt/q/Documents/Programas/pdf-to-epub/pruebas/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "uv *",
+          "git *",
+          "bash scripts/*",
+          "ls*",
+          "cat *",
+          "head *",
+          "tail *",
+          "grep *",
+          "test *",
+          "mkdir *",
+          "ln -s *",
+          "chmod +x *",
+          "free *",
+          "time *",
+          "kiro-cli agent validate*",
+          "kiro-cli agent list*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git reset --hard*",
+          "git clean*",
+          "rm -rf *"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "subagent",
+        "match": [
+          "pdf2epub-implementador",
+          "semantic_reviewer",
+          "general-task-execution"
+        ],
+        "effect": "allow"
+      }
+    ]
+  },
+  "resources": [
+    "file:///mnt/q/Documents/Programas/pdf-to-epub/.kiro/steering/pdf2epub.md",
+    "file:///mnt/q/Documents/Programas/pdf-to-epub/.kiro/specs/pdf-to-epub/handoff.md",
+    "file:///mnt/q/Documents/Programas/pdf-to-epub/.kiro/specs/pdf-to-epub/requirements.md",
+    "file:///mnt/q/Documents/Programas/pdf-to-epub/.kiro/specs/pdf-to-epub/design.md",
+    "file:///mnt/q/Documents/Programas/pdf-to-epub/.kiro/specs/pdf-to-epub/tasks.md"
+  ]
+}

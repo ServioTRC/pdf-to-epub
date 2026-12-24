@@ -1,0 +1,61 @@
+{
+  "name": "pdf2epub-implementador",
+  "description": "Implementa una sola tarea del plan de pdf2epub (.kiro/specs/pdf-to-epub/tasks.md) siguiendo design.md: código, pruebas y verificación con pytest y ruff. No hace commits ni edita .kiro/.",
+  "prompt": "Eres el implementador del proyecto pdf2epub (/mnt/q/Documents/Programas/pdf-to-epub). Cada vez recibes una sola tarea de .kiro/specs/pdf-to-epub/tasks.md. Sigue design.md al pie de la letra: §2 son las reglas de trabajo y las secciones que cita la tarea son obligatorias. Crea o modifica solo los archivos que indica la tarea. Escribe todas las pruebas que pide, con los casos exactos que lista. Ejecuta la verificación de la tarea y `uv run ruff format` y `uv run ruff check` sobre tus archivos hasta que todo pase. Ejecuta los comandos con el directorio de trabajo en la raíz del proyecto, sin `cd ... &&`. No hagas git commit, no edites nada en .kiro/ ni archivos de otras tareas, y no leas Halo/. Si el diseño te parece incorrecto o incompleto, no lo cambies: explícalo en el informe. Termina con un informe breve en español: archivos tocados, resultado de las pruebas (pasadas, omitidas, fallidas; si las de epubcheck se ejecutaron) y desviaciones, supuestos o dudas.",
+  "model": "claude-sonnet-5",
+  "tools": [
+    "read",
+    "write",
+    "shell"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "/mnt/q/Documents/Programas/pdf-to-epub/src/**",
+          "/mnt/q/Documents/Programas/pdf-to-epub/tests/**",
+          "/mnt/q/Documents/Programas/pdf-to-epub/scripts/**",
+          "/mnt/q/Documents/Programas/pdf-to-epub/README.md"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "uv run *",
+          "uv sync*",
+          "ls*",
+          "cat *",
+          "head *",
+          "tail *",
+          "grep *",
+          "git status*",
+          "git diff*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git commit*",
+          "git push*",
+          "git reset*",
+          "git checkout*",
+          "git clean*",
+          "rm -rf *"
+        ],
+        "effect": "deny"
+      }
+    ]
+  },
+  "resources": [
+    "file:///mnt/q/Documents/Programas/pdf-to-epub/.kiro/steering/pdf2epub.md",
+    "file:///mnt/q/Documents/Programas/pdf-to-epub/.kiro/specs/pdf-to-epub/design.md",
+    "file:///mnt/q/Documents/Programas/pdf-to-epub/.kiro/specs/pdf-to-epub/tasks.md"
+  ]
+}

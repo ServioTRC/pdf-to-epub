@@ -1,0 +1,17 @@
+# Muestras y salidas
+/Halo/
+/pruebas/
+/salida/
+*.epub
+*.azw3
+*.epub.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+.venv
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
