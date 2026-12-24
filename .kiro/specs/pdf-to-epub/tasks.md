@@ -287,7 +287,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_fixed_pipeline.py`.
 
-- [ ] 10. CLI (modo fijo e `--inspect`)
+- [x] 10. CLI (modo fijo e `--inspect`)
 
   **Depende de:** 4, 9. **Referencias:** §5.22, §8, §9.
 
