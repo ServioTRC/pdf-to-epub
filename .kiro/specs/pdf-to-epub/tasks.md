@@ -235,7 +235,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_imaging.py`.
 
-- [ ] 8. División en partes
+- [x] 8. División en partes
 
   **Depende de:** 0. **Referencias:** §5.13, §6.3.
 
