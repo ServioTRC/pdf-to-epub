@@ -163,7 +163,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_validate.py`.
 
-- [ ] 5. Análisis del PDF y decisión de modo
+- [x] 5. Análisis del PDF y decisión de modo
 
   **Depende de:** 1, 2. **Referencias:** §5.5, §6.1, §6.2.
 
