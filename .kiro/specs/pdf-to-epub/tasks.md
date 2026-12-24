@@ -92,7 +92,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_pdf_factory.py` y `uv run ruff check tests/pdf_factory.py tests/epub_asserts.py tests/test_pdf_factory.py`.
 
-- [ ] 2. Opciones, errores y progreso
+- [x] 2. Opciones, errores y progreso
 
   **Depende de:** 0. **Referencias:** §5.2, §5.3, §5.4.
 
