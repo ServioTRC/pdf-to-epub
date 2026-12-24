@@ -143,7 +143,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_xmlutil.py tests/test_epub_writer.py`. Las pruebas de epubcheck deben ejecutarse, no omitirse: la tarea 0 instaló epubcheck.
 
-- [ ] 4. Validación con epubcheck
+- [x] 4. Validación con epubcheck
 
   **Depende de:** 0. **Referencias:** §5.12.
 
