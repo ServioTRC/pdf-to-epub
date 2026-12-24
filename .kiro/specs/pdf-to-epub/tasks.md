@@ -334,7 +334,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
   - El usuario los prueba en Calibre 4.23 y en su Paperwhite, enviándolos con Send to Kindle desde la web (máximo 200 MB por archivo).
   - Ajustar el perfil, la calidad y el tamaño por parte según su respuesta antes de seguir.
 
-- [ ] 11. Modo fluido: estructuras y utilidades de texto
+- [x] 11. Modo fluido: estructuras y utilidades de texto
 
   **Depende de:** 0. **Referencias:** §5.15, §5.16, §6.5, §6.6.
 
