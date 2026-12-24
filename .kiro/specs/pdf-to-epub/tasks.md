@@ -249,7 +249,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_fixed_split.py`.
 
-- [ ] 9. Pipeline del EPUB fijo
+- [x] 9. Pipeline del EPUB fijo
 
   **Depende de:** 3, 5, 6, 7, 8. **Referencias:** §5.14, §7.3.
 
