@@ -78,7 +78,8 @@ Sobre KCC (Kindle Comic Converter): ya hace la parte de cómics para Kindle y ac
 
 - Tareas 0–14 hechas, cada una con su commit. La revisión independiente previa al Hito 1 está en `semantic-review/` y sus correcciones, aplicadas (§11).
 - Libros del Hito 1 generados en `salida/` (todos pasan epubcheck): `halo_escalationvolume1.epub`, `theartofhaloinfinite.epub` y `halo_legacycollection_parte1de2.epub` / `parte2de2.epub` (con `--max-part-mb 100`). Calibre 4.23 convirtió la parte 2 a AZW3 sin errores.
-- **Siguiente paso:** el usuario prueba el Hito 1. La tanda G (tarea 15) no empieza hasta que responda.
+- **Hito 1 aprobado** por el usuario sin ajustes: "todas se ven muy bien" (Calibre 4.23 y Paperwhite). Se mantienen perfil `kindle-pw`, calidad 85, color y partes de 200 MB.
+- **Siguiente paso:** tanda G (tarea 15) y después tanda H (tarea 16, Hito 2).
 - Git usa la identidad local `Servio <servio@QUETZ.localdomain>`, solo en este repositorio.
 
 **No hecho al empezar la implementación:**
