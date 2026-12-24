@@ -538,7 +538,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q` y `uv run ruff format --check src tests && uv run ruff check src tests`.
 
-- [ ] 16. Pruebas con muestras reales, README y rendimiento
+- [x] 16. Pruebas con muestras reales, README y rendimiento
 
   **Depende de:** 15. **Referencias:** §8, §11, `requirements.md` R2.4 y R4.3.
 

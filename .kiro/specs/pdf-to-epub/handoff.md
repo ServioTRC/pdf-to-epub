@@ -260,7 +260,7 @@ Antes de cada hito, el coordinador lanza el sub-agente `semantic_reviewer` sobre
 | Cómo se ven los libros completos en Calibre 4.23 | El EPUB de prueba se abrió bien; los libros completos se comprueban en el Hito 1. |
 | Calidad del modo fluido en maquetaciones de revista | Se revisa en el Hito 2; `--layout fixed` siempre está disponible. |
 | PyMuPDF 2.3 es muy reciente (18-12-2026) | Versión fijada en `uv.lock`. |
-| Rendimiento del modo fluido | Hasta 4 procesos; se mide en la tarea 16. |
+| Rendimiento del modo fluido | Medido en la tarea 16: la enciclopedia completa tarda unos 5,5 min con 3 procesos (`MAX_REFLOW_JOBS = 3`). |
 
 ## 10. Datos de referencia
 
@@ -309,3 +309,4 @@ Ninguna tiene cifrado, marcadores ni texto invisible (OCR). Los cómics miden 47
 | 2026-12-23 | Revisión de la tarea 14: en `design.md` §6.9 (modo marcadores), la entrada anterior a `first` solo se conserva si no hay ya una entrada en `first`; si no, creaba un capítulo vacío con el título del capítulo anterior. Se añaden los casos de prueba en la tarea 14. |
 | 2026-12-23 | Revisión de la tarea 13: `split_paragraphs` (§6.6) partía cada línea de la enciclopedia en un párrafo, porque las cajas de línea de Layout se ajustan a los glifos. `Line` gana el campo opcional `baseline` (§5.15), `line_from_spans` lo rellena con el `origin` del span más grande y `split_paragraphs` compara distancias entre líneas base. Se añaden casos en las tareas 11 y 13. |
 | 2026-12-23 | Revisión independiente previa al Hito 1 (`semantic-review/2026-12-23-221308-pr-hito1.md`). Cambios en `design.md`: §8.3, `--overwrite` borra las salidas anteriores solo tras una conversión correcta, todo el proceso de un PDF va en un `try`, `existing_outputs` filtra con `_parte\d+de\d+`, dos PDFs del lote con el mismo EPUB dan error y epubcheck muestra avisos y fatales; §8.1, mensajes de enteros en español; §5.11, el `.tmp` se borra también si falla el renombrado; §5.14 y §5.18, los procesos hijos ignoran Ctrl+C, el pool cancela las tareas pendientes ante un error y un libro dividido que falla no deja partes sueltas. Se añaden casos en las tareas 3, 9 y 10. |
+| 2026-12-24 | Medición de la tarea 16 (enciclopedia completa, 496 páginas): 430 s con 2 procesos, 329 s con 3 y 333 s con 4, con una memoria libre mínima de 4,85, 4,0 y 3,45 GB. `MAX_REFLOW_JOBS` pasa de 4 a 3 en `design.md` §5.18 y §11. Lote completo de `Halo/` en modo automático: 17 de 17 convertidos en 1284 s, 1,1 GB y epubcheck sin errores ni avisos en todos. |

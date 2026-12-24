@@ -813,7 +813,7 @@ IMAGE_CLASSES = frozenset({"picture", "formula"})
 TEXT_KINDS = {"text": "paragraph", "list-item": "list_item", "caption": "caption", "footnote": "note"}
 MIN_PICTURE_PT = 24.0
 CHUNK_PAGES = 8
-MAX_REFLOW_JOBS = 4
+MAX_REFLOW_JOBS = 3
 
 
 def page_to_blocks(page_json: dict, page: pymupdf.Page, img_dir: Path, *, max_side: int,
@@ -1819,7 +1819,7 @@ Las pruebas que validan marcan `@pytest.mark.epubcheck`, reciben la fixture `epu
 ## 11. Rendimiento y memoria
 
 - **Modo fijo:** `--jobs` procesos `spawn` (6 por defecto en esta máquina), cada uno con el PDF abierto. MuPDF decodifica a resolución reducida las imágenes enormes al renderizar a menor tamaño. Estimación: un cómic de 150 páginas en 20–60 s.
-- **Modo fluido:** hasta 4 procesos, porque cada uno carga el modelo de Layout (onnxruntime). Estimación para la enciclopedia completa (496 páginas): 6–12 min. En la tarea 16 se mide y se ajusta `MAX_REFLOW_JOBS`.
+- **Modo fluido:** hasta 3 procesos, porque cada uno carga el modelo de Layout (onnxruntime). Medido en la tarea 16 con la enciclopedia completa (496 páginas): 430 s con 2 procesos, 329 s con 3 y 333 s con 4; con 4, la memoria libre mínima baja de 4,0 a 3,45 GB. Por eso `MAX_REFLOW_JOBS = 3`.
 - Los JPEG se escriben en `/tmp` y se añaden al zip desde disco (`source_path`), sin cargar el libro entero en memoria.
 
 ## 12. Riesgos y verificaciones con el usuario
@@ -1830,4 +1830,4 @@ Las pruebas que validan marcan `@pytest.mark.epubcheck`, reciben la fixture `epu
 | Calibre 4.23 es antiguo y el usuario no lo actualizará | Es la versión de destino. Cada hito se prueba en ella, y no se usa nada que necesite un Calibre moderno. El EPUB de prueba de `pruebas/` ya se abrió bien. |
 | Reconstrucción imperfecta del texto en maquetaciones de revista | Hito 2 (tras la tarea 16): el usuario revisa la enciclopedia; `--layout fixed` siempre está disponible. |
 | PyMuPDF 2.3 es reciente (2026-12-18) | Versión fijada en `uv.lock`; las pruebas cubren las partes de su API que usamos. |
-| Sobrecarga de hilos de onnxruntime con varios procesos | `MAX_REFLOW_JOBS = 4`; se mide en la tarea 16. |
+| Sobrecarga de hilos de onnxruntime con varios procesos | `MAX_REFLOW_JOBS = 3`, medido en la tarea 16 (4 procesos no son más rápidos). |

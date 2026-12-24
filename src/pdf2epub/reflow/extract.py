@@ -43,7 +43,7 @@ TEXT_KINDS = {
 }
 MIN_PICTURE_PT = 24.0
 CHUNK_PAGES = 8
-MAX_REFLOW_JOBS = 4
+MAX_REFLOW_JOBS = 3  # medido en la tarea 16: igual de rápido que 4 y con menos memoria
 
 BBox = tuple[float, float, float, float]
 
