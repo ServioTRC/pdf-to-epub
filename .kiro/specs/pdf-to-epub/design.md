@@ -1238,7 +1238,7 @@ Las figuras, leyendas, tablas y notas que había entre los dos trozos quedan det
 Se aplica el primer modo que corresponda:
 
 1. **Modo marcadores** (hay 2 o más entradas de nivel 1 en `outline_entries` tras filtrarlas):
-   - Sean `first` y `last` la página mínima y máxima de los bloques. Usa las entradas de nivel 1 sin páginas repetidas (gana la primera), ordenadas por página, y conserva solo las de `first <= página <= last`. Si alguna entrada queda antes de `first`, la última de ellas también se conserva, con su página cambiada a `first` (es el capítulo donde empieza la selección de `--pages`).
+   - Sean `first` y `last` la página mínima y máxima de los bloques. Usa las entradas de nivel 1 sin páginas repetidas (gana la primera), ordenadas por página, y conserva solo las de `first <= página <= last`. Si alguna entrada queda antes de `first` y ninguna de las conservadas está en `first`, la última de las anteriores también se conserva, con su página cambiada a `first` (es el capítulo donde empieza la selección de `--pages`). Si ya hay una entrada en `first`, las anteriores se descartan: añadirla crearía un capítulo vacío con el título del capítulo anterior.
    - Los bloques con `page` menor que la del primer marcador forman `Chapter("Inicio", ..., generated_heading=True)` si existen.
    - Cada marcador forma `Chapter(título, bloques con marcador.page <= b.page < siguiente.page, generated_heading=True)`. El capítulo se crea aunque no tenga bloques.
    - Títulos duplicados: si uno de los 3 primeros bloques de un capítulo es un `heading` cuyo texto normalizado (`" ".join(t.split()).casefold()`) coincide con el del marcador, se elimina; el `<h1>` generado ocupa su lugar.

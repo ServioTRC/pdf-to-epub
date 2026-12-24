@@ -416,7 +416,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_reflow_extract.py`. La primera ejecución puede tardar más porque carga el modelo de Layout.
 
-- [ ] 14. Estructura del libro fluido
+- [x] 14. Estructura del libro fluido
 
   **Depende de:** 11. **Referencias:** §5.19, §6.7–6.9, §6.11, §6.12.
 
@@ -449,6 +449,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
     - Con `[(1, "Cap A", 0), (1, "Cap B", 2), (2, "x", 3)]` y los bloques `[H1("Cap A", p0), P(p0), H2("Sub", p1), P(p1), H1("Cap B", p2), P(p2), P(p3)]`: capítulos `"Cap A"` → `[P, H("Sub", nivel 2), P]` y `"Cap B"` → `[P, P]`. Los títulos duplicados `"Cap A"` y `"Cap B"` desaparecen.
     - Con `[(1, "Cap A", 0), (1, "Cap B", 1)]` y los bloques `[P(p0), H1("Otro título", p0), P(p1)]`: `"Otro título"` se conserva y pasa a nivel 2.
     - Con `[(1, "A", 0), (1, "B", 5), (1, "C", 6)]` y bloques solo en las páginas 0–4 y 6: el capítulo `"B"` existe, sin bloques.
+    - Selección con `--pages` (bloques solo en las páginas 5–9): con `[(1, "A", 0), (1, "B", 7)]` los capítulos son `"A"` (páginas 5–6) y `"B"`; con `[(1, "A", 0), (1, "B", 5), (1, "C", 8)]` son `"B"` y `"C"`, sin ningún capítulo `"A"` vacío.
   - **Modo páginas**: 45 párrafos repartidos en las páginas 0–44, sin títulos → 3 capítulos: `"Páginas 1–20"`, `"Páginas 21–40"` y `"Páginas 41–45"`.
   - `[]` → `[]`.
 
