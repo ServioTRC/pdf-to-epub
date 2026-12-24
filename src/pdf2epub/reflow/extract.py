@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import multiprocessing
+import signal
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
@@ -161,9 +162,15 @@ def page_to_blocks(
     return blocks
 
 
-def _init_worker(pdf_path: str) -> None:
-    """Inicializador de cada proceso hijo: abre el PDF y silencia los mensajes de MuPDF."""
+def _init_worker(pdf_path: str, ignore_sigint: bool = False) -> None:
+    """Inicializador de cada proceso hijo: abre el PDF y silencia los mensajes de MuPDF.
+
+    Con ``ignore_sigint`` (en los procesos hijos del pool), ignora SIGINT para que
+    Ctrl+C lo gestione el proceso principal sin que cada hijo muestre su propia traza.
+    """
     global _WORKER_DOC
+    if ignore_sigint:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
     pymupdf.TOOLS.mupdf_display_errors(False)
     pymupdf.TOOLS.mupdf_display_warnings(False)
     _WORKER_DOC = pymupdf.open(pdf_path, filetype="pdf")
@@ -231,7 +238,7 @@ def extract_document(
                 max_workers=jobs,
                 mp_context=ctx,
                 initializer=_init_worker,
-                initargs=(str(pdf_path),),
+                initargs=(str(pdf_path), True),
             ) as executor:
                 futures = {
                     executor.submit(
@@ -239,10 +246,14 @@ def extract_document(
                     ): chunk
                     for chunk in chunks
                 }
-                for future in as_completed(futures):
-                    for page_index, blocks in future.result():
-                        results[page_index] = blocks
-                    progress.advance(len(futures[future]))
+                try:
+                    for future in as_completed(futures):
+                        for page_index, blocks in future.result():
+                            results[page_index] = blocks
+                        progress.advance(len(futures[future]))
+                except BaseException:
+                    executor.shutdown(wait=False, cancel_futures=True)
+                    raise
         return [results[i] for i in indices]
     finally:
         progress.finish()
