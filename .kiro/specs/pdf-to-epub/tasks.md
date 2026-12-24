@@ -193,7 +193,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_pdfinfo.py`.
 
-- [ ] 6. Metadatos
+- [x] 6. Metadatos
 
   **Depende de:** 2, 3. **Referencias:** §5.6, §6.13, §6.14.
 
