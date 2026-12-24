@@ -84,9 +84,9 @@ def write_epub(pkg: EpubPackage, out_path: Path) -> int:
                     zf.writestr(zipfile.ZipInfo(arcname), r.data, compress_type=compress_type)
                 else:
                     zf.write(r.source_path, arcname, compress_type=compress_type)
+        tmp_path.replace(out_path)
     except BaseException:
         tmp_path.unlink(missing_ok=True)
         raise
 
-    tmp_path.replace(out_path)
     return out_path.stat().st_size

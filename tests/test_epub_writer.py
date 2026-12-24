@@ -208,6 +208,18 @@ def test_write_epub_leaves_no_tmp_or_epub_on_failure(tmp_path: Path) -> None:
     assert not out.with_name(out.name + ".tmp").exists()
 
 
+def test_write_epub_leaves_no_tmp_when_out_path_is_existing_dir(tmp_path: Path) -> None:
+    pkg = sample_fixed_package(tmp_path)
+    out = tmp_path / "out" / "carpeta.epub"
+    out.mkdir(parents=True)
+
+    with pytest.raises(OSError):
+        write_epub(pkg, out)
+
+    assert out.is_dir()
+    assert not out.with_name(out.name + ".tmp").exists()
+
+
 @pytest.mark.epubcheck
 def test_epubcheck_fixed_sample(tmp_path: Path, epubcheck) -> None:
     pkg = sample_fixed_package(tmp_path)
