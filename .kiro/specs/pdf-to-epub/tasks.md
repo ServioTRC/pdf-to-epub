@@ -388,7 +388,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_reflow_order.py`.
 
-- [ ] 13. Extracción con PyMuPDF Layout
+- [x] 13. Extracción con PyMuPDF Layout
 
   **Depende de:** 7, 11, 12. **Referencias:** §5.18.
 
