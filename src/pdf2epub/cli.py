@@ -35,6 +35,7 @@ from pdf2epub.options import (
 )
 from pdf2epub.pdfinfo import DocStats, analyze, decide_layout, open_pdf, sample_indices, sample_text
 from pdf2epub.progress import Progress
+from pdf2epub.reflow.pipeline import convert_reflow
 from pdf2epub.validate import epubcheck_available, run_epubcheck
 
 _LANGUAGE_RE = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
@@ -384,12 +385,12 @@ def _process_pdf(
             )
             return _Report(name=name, status="ANALIZADO", layout=layout)
 
-        if layout == "reflow":
-            raise Pdf2EpubError("el modo fluido aún no está disponible")
-
         print(f"  modo: {'fijo' if layout == 'fixed' else 'fluido'}", file=sys.stderr)
         progress = Progress()
-        written = convert_fixed(pdf, out_path, options, meta, progress)
+        if layout == "fixed":
+            written = convert_fixed(pdf, out_path, options, meta, progress)
+        else:
+            written = convert_reflow(pdf, out_path, options, meta, progress)
 
         total_size = 0
         for w in written:
@@ -415,6 +416,13 @@ def _process_pdf(
             if not all_ok:
                 status = "ERROR"
                 detail = "epubcheck encontró errores"
+
+        if layout == "reflow" and 0 < options.max_part_bytes < total_size:
+            print(
+                f"  AVISO: el EPUB pesa {total_size / 1_000_000:.0f} MB; Send to Kindle "
+                f"admite hasta {options.max_part_bytes / 1_000_000:.0f} MB.",
+                file=sys.stderr,
+            )
 
         return _Report(
             name=name,

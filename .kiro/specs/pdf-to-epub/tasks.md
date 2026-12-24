@@ -476,7 +476,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_reflow_structure.py`.
 
-- [ ] 15. Renderizado y pipeline del EPUB fluido
+- [x] 15. Renderizado y pipeline del EPUB fluido
 
   **Depende de:** 3, 10, 13, 14. **Referencias:** §5.20, §5.21, §6.10, §8.3.
 

@@ -9,7 +9,7 @@ import pytest
 from pdf2epub import cli
 from pdf2epub.cli import main
 from pdf2epub.validate import ValidationResult
-from pdf_factory import make_broken_pdf, make_comic_pdf, make_encrypted_pdf
+from pdf_factory import make_broken_pdf, make_comic_pdf, make_encrypted_pdf, make_text_pdf
 
 _DEFAULT_ARGS = ["--size", "300x460", "--jobs", "1", "--no-validate"]
 
@@ -330,3 +330,107 @@ def test_quality_not_a_number_exits_with_code_2(capsys: pytest.CaptureFixture[st
     assert exc_info.value.code == 2
     captured = capsys.readouterr()
     assert "no es un número entero" in captured.err
+
+
+# --- modo fluido (tarea 15) --------------------------------------------------------------
+
+
+def test_convert_text_pdf_uses_reflow(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pdf = make_text_pdf(tmp_path / "libro.pdf")
+    out_dir = tmp_path / "out"
+    code, out, _err = _run([str(pdf), "-o", str(out_dir), *_DEFAULT_ARGS], capsys)
+    assert code == 0
+    assert (out_dir / "libro.epub").exists()
+    assert "fluido" in out
+
+
+def test_text_pdf_with_forced_fixed_layout(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pdf = make_text_pdf(tmp_path / "libro.pdf")
+    out_dir = tmp_path / "out"
+    code, out, _err = _run(
+        [str(pdf), "-o", str(out_dir), "--layout", "fixed", *_DEFAULT_ARGS], capsys
+    )
+    assert code == 0
+    assert (out_dir / "libro.epub").exists()
+    assert "fijo" in out
+
+
+def test_reflow_warns_when_epub_exceeds_max_part_size(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pdf = make_text_pdf(tmp_path / "libro.pdf")
+    out_dir = tmp_path / "out"
+
+    def _fake_convert_reflow(pdf_path, out_path, options, meta, progress):
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(b"0" * 11_000_000)
+        return [out_path]
+
+    monkeypatch.setattr(cli, "convert_reflow", _fake_convert_reflow)
+
+    code, out, err = _run(
+        [
+            str(pdf),
+            "-o",
+            str(out_dir),
+            "--layout",
+            "reflow",
+            "--max-part-mb",
+            "10",
+            "--no-validate",
+            "--jobs",
+            "1",
+        ],
+        capsys,
+    )
+    assert code == 0
+    combined = out + err
+    assert "AVISO: el EPUB pesa 11 MB; Send to Kindle admite hasta 10 MB." in combined
+
+
+def test_reflow_no_warning_when_under_max_part_size(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pdf = make_text_pdf(tmp_path / "libro.pdf")
+    out_dir = tmp_path / "out"
+
+    def _fake_convert_reflow(pdf_path, out_path, options, meta, progress):
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(b"0" * 1_000)
+        return [out_path]
+
+    monkeypatch.setattr(cli, "convert_reflow", _fake_convert_reflow)
+
+    code, out, err = _run(
+        [
+            str(pdf),
+            "-o",
+            str(out_dir),
+            "--layout",
+            "reflow",
+            "--max-part-mb",
+            "10",
+            "--no-validate",
+            "--jobs",
+            "1",
+        ],
+        capsys,
+    )
+    assert code == 0
+    combined = out + err
+    assert "AVISO" not in combined
+
+
+@pytest.mark.epubcheck
+def test_reflow_epubcheck_via_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pdf = make_text_pdf(tmp_path / "libro.pdf")
+    out_dir = tmp_path / "out"
+
+    code, out, err = _run(
+        [str(pdf), "-o", str(out_dir), "--size", "300x460", "--jobs", "1"], capsys
+    )
+    assert code == 0
+    combined = out + err
+    assert "epubcheck: sin errores ni avisos" in combined
