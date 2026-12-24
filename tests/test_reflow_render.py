@@ -189,3 +189,35 @@ def test_build_toc_hrefs_con_anchor_y_solo_hijos_de_nivel_2() -> None:
     assert len(toc[0].children) == 1
     assert toc[0].children[0].title == "Sección 1.1"
     assert toc[0].children[0].href == "text/c0001.xhtml#h0002"
+
+
+def test_build_toc_sin_nivel_2_usa_el_nivel_mas_alto_del_capitulo() -> None:
+    """Un capítulo sin títulos de nivel 2 lleva como hijos los del nivel siguiente."""
+    h1 = H("Capítulo 1", level=1, anchor="h0001")
+    h3a = H("Entrada A", level=3, anchor="h0002")
+    h4 = H("Detalle", level=4, anchor="h0003")
+    h3b = H("Entrada B", level=3, anchor="h0004")
+    chapter = Chapter("Capítulo 1", [h1, h3a, h4, h3b], generated_heading=False)
+    chapter.anchor = "h0001"
+    files = [
+        XhtmlFile(
+            name="c0001.xhtml",
+            title="Capítulo 1",
+            body="...",
+            anchors=["h0001", "h0002", "h0003", "h0004"],
+        )
+    ]
+
+    toc = build_toc([chapter], files)
+    assert [c.title for c in toc[0].children] == ["Entrada A", "Entrada B"]
+    assert [c.href for c in toc[0].children] == [
+        "text/c0001.xhtml#h0002",
+        "text/c0001.xhtml#h0004",
+    ]
+
+
+def test_build_toc_capitulo_sin_subtitulos_no_tiene_hijos() -> None:
+    chapter = Chapter("Inicio", [], generated_heading=True)
+    chapter.anchor = "h0001"
+    files = [XhtmlFile(name="c0001.xhtml", title="Inicio", body="...", anchors=["h0001"])]
+    assert build_toc([chapter], files)[0].children == []

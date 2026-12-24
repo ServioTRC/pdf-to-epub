@@ -2,16 +2,25 @@
 
 from __future__ import annotations
 
+import re
+
 import pymupdf
 import pytest
 
-from epub_asserts import assert_epub_structure, body_text, nav_links, open_epub, opf_spine
+from epub_asserts import (
+    assert_epub_structure,
+    body_text,
+    nav_links,
+    open_epub,
+    opf_items,
+    opf_spine,
+)
 from pdf2epub import metadata, pdfinfo
 from pdf2epub.errors import Pdf2EpubError
 from pdf2epub.options import Options
 from pdf2epub.progress import Progress
 from pdf2epub.reflow.pipeline import convert_reflow
-from pdf_factory import PARAGRAPH, make_text_pdf
+from pdf_factory import PARAGRAPH, make_jpeg, make_text_pdf
 
 
 def _options(**overrides: object) -> Options:
@@ -111,6 +120,67 @@ def test_convert_reflow_with_outline(tmp_path):
     for c in range(1, 4):
         children = [t for d, _, t in links if d == 2 and t.startswith(f"Sección {c}.")]
         assert children == [f"Sección {c}.1", f"Sección {c}.2"]
+
+
+def test_convert_reflow_with_outline_distinct_titles(tmp_path):
+    """Los capítulos salen de los marcadores aunque sus títulos no coincidan con el texto."""
+    base_path = tmp_path / "base.pdf"
+    make_text_pdf(base_path, outline=True)
+    doc = pymupdf.open(base_path)
+    toc = doc.get_toc(simple=True)
+    doc.set_toc([[lvl, f"Parte {chr(64 + k)}", page] for k, (lvl, _t, page) in enumerate(toc, 1)])
+    pdf_path = tmp_path / "libro.pdf"
+    doc.save(pdf_path)
+    doc.close()
+
+    options = _options()
+    meta = _meta_for(pdf_path, options)
+    result = convert_reflow(
+        pdf_path, tmp_path / "out" / "libro.epub", options, meta, Progress(enabled=False)
+    )
+
+    links = nav_links(open_epub(result[0]))
+    assert [t for d, _, t in links if d == 1] == ["Parte A", "Parte B", "Parte C"]
+    # Los títulos "Capítulo N" del texto se conservan como nivel 2 y son los hijos del índice.
+    assert [t for d, _, t in links if d == 2] == ["Capítulo 1", "Capítulo 2", "Capítulo 3"]
+
+
+def test_convert_reflow_imagen_compartida_una_sola_vez(tmp_path):
+    """Una imagen idéntica en 2 páginas (no decorativa) se declara una vez en el manifiesto."""
+    pdf_path = tmp_path / "compartida.pdf"
+    jpeg = make_jpeg(600, 300, (200, 60, 30), noise_seed=11)
+    doc = pymupdf.open()
+    for n in range(2):
+        page = doc.new_page(width=420, height=595)
+        page.insert_text((40, 60), f"Capítulo {n + 1}", fontsize=22, fontname="hebo")
+        page.insert_image(pymupdf.Rect(40, 90, 380, 260), stream=jpeg)
+        rc = page.insert_textbox(
+            pymupdf.Rect(40, 290, 380, 400), PARAGRAPH, fontsize=10, fontname="tiro"
+        )
+        assert rc >= 0
+    doc.save(pdf_path)
+    doc.close()
+
+    options = _options()
+    meta = _meta_for(pdf_path, options)
+    result = convert_reflow(
+        pdf_path, tmp_path / "out" / "compartida.epub", options, meta, Progress(enabled=False)
+    )
+
+    view = open_epub(result[0])
+    assert_epub_structure(view)
+    figure_items = [
+        item
+        for item in opf_items(view).values()
+        if item["href"].startswith("images/") and item["href"] != "images/cover.jpg"
+    ]
+    assert len(figure_items) == 1
+    srcs = re.findall(
+        r'<img src="\.\./images/([^"]+)"',
+        "".join(view.text(n) for n in view.names if re.match(r"OEBPS/text/c\d", n)),
+    )
+    assert len(srcs) == 2
+    assert srcs[0] == srcs[1] == figure_items[0]["href"].removeprefix("images/")
 
 
 def test_convert_reflow_sin_texto_lanza_error(tmp_path):

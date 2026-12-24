@@ -148,7 +148,8 @@ def chapter_files(chapters: Sequence[Chapter], max_bytes: int = MAX_XHTML_BYTES)
 
 
 def build_toc(chapters: Sequence[Chapter], files: Sequence[XhtmlFile]) -> list[TocEntry]:
-    """Construye el índice del libro: un capítulo por entrada, hijos de nivel 2 (§5.20)."""
+    """Construye el índice del libro: un capítulo por entrada y, como hijos, los títulos del
+    nivel más alto (el número menor, a partir de 2) que haya en cada capítulo (§5.20)."""
     anchor_href: dict[str, str] = {}
     for f in files:
         for anchor in f.anchors:
@@ -158,8 +159,10 @@ def build_toc(chapters: Sequence[Chapter], files: Sequence[XhtmlFile]) -> list[T
     for chapter in chapters:
         href = anchor_href.get(chapter.anchor, "") if chapter.anchor else ""
         entry = TocEntry(chapter.title, href)
+        sub_levels = [b.level for b in chapter.blocks if b.kind == "heading" and b.level >= 2]
+        child_level = min(sub_levels, default=None)
         for block in chapter.blocks:
-            if block.kind == "heading" and block.level == 2 and block.anchor:
+            if block.kind == "heading" and block.level == child_level and block.anchor:
                 child_href = anchor_href.get(block.anchor, "")
                 entry.children.append(TocEntry(runs_text(block.runs), child_href))
         toc.append(entry)
