@@ -584,7 +584,7 @@ def write_epub(pkg: EpubPackage, out_path: Path) -> int: ...   # devuelve el tam
 
 1. Llama a `check_package` y crea la carpeta de destino.
 2. Escribe en `out_path.with_name(out_path.name + ".tmp")` con `zipfile.ZipFile(tmp, "w", allowZip64=True)`.
-3. Al terminar, `os.replace(tmp, out_path)`. Ante cualquier excepción, incluida `KeyboardInterrupt`, borra `tmp` y relanza.
+3. Al terminar, `os.replace(tmp, out_path)`, dentro del mismo `try`. Ante cualquier excepción, incluida `KeyboardInterrupt` o un fallo del propio renombrado, borra `tmp` y relanza.
 4. Los recursos con `data` se escriben con `writestr`; los que tienen `source_path`, con `zf.write(source_path, arcname)`.
 
 ### 5.12 `validate.py`
@@ -673,10 +673,10 @@ def convert_fixed(pdf_path: Path, out_path: Path, options: Options, meta: BookMe
 
 - Llama a `progress.start("Renderizando páginas", len(indices))`, avanza una vez por página y llama a `progress.finish()` al terminar, también si hay un error (en un `finally`).
 - Este módulo define su propia global `_WORKER_DOC: pymupdf.Document | None = None` y sus funciones de proceso (no las comparte con `reflow/extract.py`):
-  - `_init_worker(pdf_path: str) -> None`: desactiva los mensajes de MuPDF (`pymupdf.TOOLS.mupdf_display_errors(False)` y `mupdf_display_warnings(False)`) y guarda en `_WORKER_DOC` el resultado de `pymupdf.open(pdf_path, filetype="pdf")`.
+  - `_init_worker(pdf_path: str, ignore_sigint: bool = False) -> None`: si `ignore_sigint`, hace `signal.signal(signal.SIGINT, signal.SIG_IGN)` (solo en los procesos hijos, para que Ctrl+C lo gestione el proceso principal sin trazas de cada hijo); desactiva los mensajes de MuPDF (`pymupdf.TOOLS.mupdf_display_errors(False)` y `mupdf_display_warnings(False)`) y guarda en `_WORKER_DOC` el resultado de `pymupdf.open(pdf_path, filetype="pdf")`.
   - `_render_page_task(index, box_w, box_h, grayscale, quality, img_dir) -> PageImage`: usa `_WORKER_DOC[index]`, llama a `render_page`, escribe `img_dir / filename` y devuelve los metadatos. No devuelve los bytes, para no pasar datos grandes entre procesos. `img_dir` se pasa como `str`.
 - Con `options.jobs == 1` (o una sola página) trabaja en el mismo proceso: llama a `_init_worker(str(pdf_path))`, después a `_render_page_task` para cada página, y en un `finally` cierra `_WORKER_DOC` y lo deja en `None`.
-- Si no, usa `ProcessPoolExecutor(max_workers=min(options.jobs, len(indices)), mp_context=multiprocessing.get_context("spawn"), initializer=_init_worker, initargs=(str(pdf_path),))`. Envía una tarea por página y recoge con `as_completed`.
+- Si no, usa `ProcessPoolExecutor(max_workers=min(options.jobs, len(indices)), mp_context=multiprocessing.get_context("spawn"), initializer=_init_worker, initargs=(str(pdf_path), True))`. Envía una tarea por página y recoge con `as_completed`. Ante cualquier excepción mientras recoge (un fallo de página o `KeyboardInterrupt`), llama a `executor.shutdown(wait=False, cancel_futures=True)` antes de relanzar, para no esperar a las páginas pendientes.
 - Devuelve los `PageImage` en el orden de `indices`.
 - Si falla una página, lanza `Pdf2EpubError(f"Error al renderizar la página {index + 1}: {e}")`.
 
@@ -712,7 +712,7 @@ def convert_fixed(pdf_path: Path, out_path: Path, options: Options, meta: BookMe
    - Con `options.max_part_bytes == 0`, una sola parte.
    - Si no, `budget = max_part_bytes - PART_FIXED_OVERHEAD - pages[0].size` y `costs = [p.size + PART_PAGE_OVERHEAD for p in pages]`. Si `sum(costs) <= budget`, una sola parte; si no, `plan_parts(costs, budget)`.
    - Un `ValueError` de `plan_parts` se convierte en `Pdf2EpubError` con un mensaje que sugiera subir `--max-part-mb`.
-4. Para cada parte `i` de `n`, construye el paquete con `part_meta(meta, i, n)` si `n > 1` y lo escribe en `part_output_path(out_path, i, n)`.
+4. Para cada parte `i` de `n`, construye el paquete con `part_meta(meta, i, n)` si `n > 1` y lo escribe en `part_output_path(out_path, i, n)`. Si la escritura de una parte falla (también con `KeyboardInterrupt`), borra las partes que esta llamada ya escribió y relanza: no quedan libros a medias.
 5. Devuelve las rutas escritas.
 
 ### 5.15 `reflow/ir.py`
@@ -841,10 +841,10 @@ def extract_document(pdf_path: Path, indices: Sequence[int], img_dir: Path, opti
 **`extract_document`**:
 
 - Divide `indices` en bloques consecutivos de `CHUNK_PAGES`. Llama a `progress.start("Analizando páginas", len(indices))` y, al terminar (también si hay error, en un `finally`), a `progress.finish()`.
-- Este módulo define su propia global `_WORKER_DOC` y su propio `_init_worker(pdf_path: str)`, iguales a los de §5.14 pero independientes (no importa nada de `fixed/`).
+- Este módulo define su propia global `_WORKER_DOC` y su propio `_init_worker(pdf_path: str, ignore_sigint: bool = False)`, iguales a los de §5.14 pero independientes (no importa nada de `fixed/`). El pool usa `initargs=(str(pdf_path), True)` y, ante una excepción al recoger, `executor.shutdown(wait=False, cancel_futures=True)` antes de relanzar.
 - Con `jobs = min(options.jobs, MAX_REFLOW_JOBS, número_de_bloques)`:
   - Si `jobs == 1`, trabaja en el mismo proceso: `_init_worker(str(pdf_path))`, después `_extract_chunk` para cada bloque, y en un `finally` cierra `_WORKER_DOC` y lo deja en `None`.
-  - Si no, usa un `ProcessPoolExecutor` con contexto `spawn`, `initializer=_init_worker`, `initargs=(str(pdf_path),)` y una tarea `_extract_chunk(chunk, img_dir, max_side, quality, grayscale) -> list[tuple[int, list[Block]]]` por bloque (con `img_dir` como `str`).
+  - Si no, usa un `ProcessPoolExecutor` con contexto `spawn`, `initializer=_init_worker`, `initargs=(str(pdf_path), True)` y una tarea `_extract_chunk(chunk, img_dir, max_side, quality, grayscale) -> list[tuple[int, list[Block]]]` por bloque (con `img_dir` como `str`).
 - `_extract_chunk` usa `_WORKER_DOC`: llama a `pymupdf4llm.to_json(_WORKER_DOC, pages=list(chunk), use_ocr=False, write_images=False, embed_images=False, show_progress=False)`, hace `json.loads` y aplica `page_to_blocks` a cada elemento de `pages`, con `_WORKER_DOC[page_number - 1]` como `Page`.
 - `progress.advance(len(chunk))` por cada bloque terminado.
 - Devuelve las listas de bloques en el orden de `indices`.
@@ -1650,6 +1650,7 @@ Validación en `options_from_args`. Lanza `ValueError` en español y `main` lo p
 - `--size` con `parse_size`.
 - `--language` debe cumplir `^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$`; se guarda con la primera subetiqueta en minúsculas.
 - `--author` vacío se descarta.
+- Las opciones numéricas (`--quality`, `--max-part-mb`, `--jobs`) usan un `type` propio que lanza `argparse.ArgumentTypeError(f"'{texto}' no es un número entero")`, para que el mensaje salga en español.
 
 ### 8.2 Flujo de `main`
 
@@ -1668,10 +1669,12 @@ Validación en `options_from_args`. Lanza `ValueError` en español y `main` lo p
 
 ### 8.3 Procesar un PDF
 
-1. `out_dir = options.output_dir or pdf.parent` y `out_path = out_dir / f"{pdf.stem}.epub"`.
+Todo el procesamiento de un PDF, incluidos los borrados, va dentro del mismo `try`: un error de un PDF nunca detiene el lote.
+
+1. `out_dir = options.output_dir or pdf.parent` y `out_path = out_dir / f"{pdf.stem}.epub"`. Si otro PDF de este mismo lote ya usó ese `out_path` (comparado con `resolve()`), el estado es error con el mensaje `otro PDF del lote produce el mismo EPUB ({out_path.name}); usa -o con otra carpeta`.
 2. Si no es `--inspect`:
-   - `existing_outputs(out_dir, pdf.stem)` devuelve `{stem}.epub`, si existe, más `sorted(out_dir.glob(glob.escape(stem) + "_parte*de*.epub"))`.
-   - Si hay archivos y no se pasó `--overwrite`, el estado es "omitido (ya existe)". Si se pasó, se borran esos archivos (y solo esos).
+   - `existing_outputs(out_dir, pdf.stem)` devuelve `{stem}.epub`, si existe, más los archivos de `out_dir.glob(glob.escape(stem) + "_parte*de*.epub")` cuyo nombre cumple `re.fullmatch(re.escape(stem) + r"_parte\d+de\d+\.epub", nombre)`, ordenados. El filtro evita atrapar libros como `historia_partes_de_la_guerra.epub`.
+   - Si hay archivos y no se pasó `--overwrite`, el estado es "omitido (ya existe)". Si se pasó, se anotan como `stale` y **no se borran todavía** (ver paso 8): si la conversión falla, el EPUB anterior se conserva.
 3. `doc = open_pdf(pdf)` y `indices = resolve_pages(options.pages_spec, doc.page_count)`. Un `ValueError` es un error del PDF.
 4. Toma la muestra `[indices[i] for i in sample_indices(len(indices))]`, calcula `stats = analyze(doc, muestra)` y `layout` (forzado o `decide_layout`).
 5. `meta = build_meta(pdf, doc.metadata or {}, options, sample_text(doc, muestra[:10]))` y cierra el documento.
@@ -1689,12 +1692,12 @@ Validación en `options_from_args`. Lanza `ValueError` en español y `main` lo p
    ```
 
 7. Escribe `  modo: fijo` o `  modo: fluido` en stderr y llama a `convert_fixed` o `convert_reflow` con un `Progress()`.
-8. Por cada archivo generado escribe `  → {ruta} ({tamaño_MB:.1f} MB)`.
+8. Por cada archivo generado escribe `  → {ruta} ({tamaño_MB:.1f} MB)`. Después borra los archivos de `stale` que no estén entre los generados (los que tienen el mismo nombre ya los sustituyó `os.replace`). Si un borrado falla, escribe `  AVISO: no se pudo borrar {ruta}: {error}` y el estado no cambia.
 9. Si se valida, ejecuta `run_epubcheck` sobre cada archivo:
-   - Escribe `  epubcheck: sin errores ni avisos` o `  epubcheck: {e} errores, {w} avisos`, seguido de hasta 10 mensajes.
+   - Con `fatals == errors == warnings == 0` escribe `  epubcheck: sin errores ni avisos`. Si no, `  epubcheck: {fatals + errors} errores, {warnings} avisos`, seguido de hasta 10 mensajes.
    - Si `not result.ok`, el estado es error ("epubcheck encontró errores") y el EPUB se conserva.
 10. En modo fluido, si `0 < max_part_bytes < tamaño`, avisa: `  AVISO: el EPUB pesa {X:.0f} MB; Send to Kindle admite hasta {Y:.0f} MB.`
-11. Los `Pdf2EpubError` (y los `ValueError` de páginas) se informan como `  ERROR: {mensaje}`. Cualquier otra excepción se informa como `  ERROR inesperado: {tipo}: {mensaje}`, con traza solo si se pasó `--verbose`.
+11. Los `Pdf2EpubError` y los `ValueError` de `resolve_pages` (que se capturan solo alrededor de esa llamada) se informan como `  ERROR: {mensaje}`; los demás `ValueError` son errores inesperados. Cualquier otra excepción se informa como `  ERROR inesperado: {tipo}: {mensaje}`, con traza solo si se pasó `--verbose`.
 
 ### 8.4 Resumen (stdout)
 

@@ -74,7 +74,14 @@ Sobre KCC (Kindle Comic Converter): ya hace la parte de cómics para Kindle y ac
   - `.kiro/steering/pdf2epub.md`: reglas que se cargan siempre;
   - `.kiro/agents/pdf2epub-coordinador.json` y `pdf2epub-implementador.json`: validados y visibles con `kiro-cli agent list` (§7.2).
 
-**No hecho:**
+**Avance de la implementación (23-12-2026, tarde):**
+
+- Tareas 0–14 hechas, cada una con su commit. La revisión independiente previa al Hito 1 está en `semantic-review/` y sus correcciones, aplicadas (§11).
+- Libros del Hito 1 generados en `salida/` (todos pasan epubcheck): `halo_escalationvolume1.epub`, `theartofhaloinfinite.epub` y `halo_legacycollection_parte1de2.epub` / `parte2de2.epub` (con `--max-part-mb 100`). Calibre 4.23 convirtió la parte 2 a AZW3 sin errores.
+- **Siguiente paso:** el usuario prueba el Hito 1. La tanda G (tarea 15) no empieza hasta que responda.
+- Git usa la identidad local `Servio <servio@QUETZ.localdomain>`, solo en este repositorio.
+
+**No hecho al empezar la implementación:**
 
 - Ninguna tarea de `tasks.md`. Todavía no hay repositorio git; lo crea la tarea 0.
 - `~/.local/share/pdf2epub` (epubcheck y Java portátil) no existe; también lo crea la tarea 0.
@@ -300,3 +307,4 @@ Ninguna tiene cifrado, marcadores ni texto invisible (OCR). Los cómics miden 47
 | 2026-12-23 | El usuario confirma que envía los libros con Send to Kindle desde la web: el límite de 200 MB por archivo queda confirmado y ya no hay preguntas abiertas para el Hito 1. |
 | 2026-12-23 | Revisión de la tarea 14: en `design.md` §6.9 (modo marcadores), la entrada anterior a `first` solo se conserva si no hay ya una entrada en `first`; si no, creaba un capítulo vacío con el título del capítulo anterior. Se añaden los casos de prueba en la tarea 14. |
 | 2026-12-23 | Revisión de la tarea 13: `split_paragraphs` (§6.6) partía cada línea de la enciclopedia en un párrafo, porque las cajas de línea de Layout se ajustan a los glifos. `Line` gana el campo opcional `baseline` (§5.15), `line_from_spans` lo rellena con el `origin` del span más grande y `split_paragraphs` compara distancias entre líneas base. Se añaden casos en las tareas 11 y 13. |
+| 2026-12-23 | Revisión independiente previa al Hito 1 (`semantic-review/2026-12-23-221308-pr-hito1.md`). Cambios en `design.md`: §8.3, `--overwrite` borra las salidas anteriores solo tras una conversión correcta, todo el proceso de un PDF va en un `try`, `existing_outputs` filtra con `_parte\d+de\d+`, dos PDFs del lote con el mismo EPUB dan error y epubcheck muestra avisos y fatales; §8.1, mensajes de enteros en español; §5.11, el `.tmp` se borra también si falla el renombrado; §5.14 y §5.18, los procesos hijos ignoran Ctrl+C, el pool cancela las tareas pendientes ante un error y un libro dividido que falla no deja partes sueltas. Se añaden casos en las tareas 3, 9 y 10. |

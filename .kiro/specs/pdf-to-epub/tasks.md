@@ -137,6 +137,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
   - Un título con `&` y comillas acaba correctamente escapado en el OPF, el nav y el NCX (se comprueba al parsear con ElementTree).
   - `check_package` lanza `ValueError` con: un id repetido, un `idref` inexistente, `cover_image_id` inexistente, `toc` vacío y un paquete fijo sin `original_resolution`.
   - Si `write_epub` falla a mitad (un `Resource` con `source_path` inexistente), no queda ni el `.tmp` ni el `.epub`.
+  - Si `out_path` es una carpeta que ya existe, `write_epub` lanza y no queda el `.tmp`.
   - `@pytest.mark.epubcheck` (usa `run_epubcheck` de la tarea 4 a través de la fixture `epubcheck`):
     - los dos EPUB de ejemplo pasan epubcheck con 0 errores y 0 avisos;
     - una copia del EPUB fluido de ejemplo hecha con `zipfile`, copiando todas las entradas del zip válido salvo la imagen de la figura, da `errors >= 1` y algún mensaje con `RSC-001`.
@@ -283,6 +284,8 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
     - Debe haber al menos 2 archivos, llamados `*_parte{i}de{n}.epub`, cada uno ≤ `max_part_bytes`.
     - Entre todos tienen las 6 páginas sin repetir.
     - Cada título termina en `(parte i de n)` y cada parte tiene un recurso `cover-image`.
+  - Si la escritura de la parte 2 falla (`monkeypatch` sobre `pipeline.write_epub` para que lance en la segunda llamada), `convert_fixed` relanza y en la carpeta de salida no queda ningún `*_parte*de*.epub`.
+  - Con `jobs=2`, si una página falla (`monkeypatch` sobre `render_page` no sirve en procesos `spawn`; usa un índice fuera de rango en `render_pages`), se lanza `Pdf2EpubError`.
   - `@pytest.mark.epubcheck`: el EPUB de 6 páginas y cada parte del caso anterior pasan epubcheck con 0 errores y 0 avisos.
 
   **Verificación:** `uv run pytest -q tests/test_fixed_pipeline.py`.
@@ -314,6 +317,12 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
   - `--quality 10`, `--max-part-mb 5`, `--jobs 0`, `--size abc` y `--language 123` lanzan `SystemExit` con código 2.
   - `--pages 99` sobre un cómic de 6 páginas devuelve 1 y la salida contiene el mensaje de `resolve_pages`.
   - Sin `--no-validate` y con epubcheck no disponible (con `monkeypatch` sobre `pdf2epub.cli.epubcheck_available`), el aviso aparece una sola vez para 2 PDFs.
+  - `--overwrite --pages 99` sobre un cómic ya convertido devuelve 1 y `out/comic.epub` sigue existiendo (el EPUB anterior solo se borra tras una conversión correcta).
+  - `existing_outputs(out, "historia")` con `historia.epub`, `historia_parte1de2.epub` y `historia_partes_de_la_guerra.epub` en `out` devuelve solo los dos primeros.
+  - Si `out/dos.epub` es una carpeta, `main([dos.pdf, uno.pdf, "-o", out, "--overwrite", ...])` devuelve 1, convierte `uno.pdf` y escribe el resumen (un error de un PDF no detiene el lote).
+  - Con `run_epubcheck` simulado (`monkeypatch` sobre `pdf2epub.cli.run_epubcheck`) que devuelve `ValidationResult(0, 0, 3, ("WARNING(X) a: b",))`, la salida contiene `epubcheck: 0 errores, 3 avisos` y el estado es `OK`; con `ValidationResult(1, 0, 0, ("FATAL(X) a: b",))`, contiene `1 errores` y el estado es `ERROR`.
+  - Dos PDFs `a/comic.pdf` y `b/comic.pdf` con `--recursive -o out`: devuelve 1 y el segundo sale como `ERROR` con el texto `mismo EPUB`.
+  - `--quality abc` lanza `SystemExit` con código 2 y stderr contiene `no es un número entero`.
   - `@pytest.mark.epubcheck`: sin `--no-validate`, la salida contiene `epubcheck: sin errores ni avisos`.
 
   **Verificación (quien implementa):**
