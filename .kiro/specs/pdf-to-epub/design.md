@@ -469,6 +469,7 @@ def render_clip(page: pymupdf.Page, clip: pymupdf.Rect, max_side: int, *, graysc
   - Recorta `clip` con `& page.rect`. Si queda vacío o mide menos de 1 pt de ancho o de alto, devuelve `None`.
   - `zoom = min(max_side / max(clip.width, clip.height), max_dpi / 72)`.
   - `get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), clip=clip, colorspace=..., alpha=False)`.
+  - MuPDF redondea los bordes del recorte hacia fuera y puede dar 1 px más que `max_side`. Si el lado mayor lo supera, se repite con `zoom *= (max_side - 0.5) / lado_mayor` (hasta 3 veces).
   - Si el resultado mide menos de 2 px de ancho o de alto, devuelve `None`.
 
 ### 5.8 `epub/xmlutil.py`
@@ -903,7 +904,7 @@ def build_toc(chapters: Sequence[Chapter], files: Sequence[XhtmlFile]) -> list[T
 - `build_toc`:
   - Construye el mapa anchor → `f"text/{file.name}#{anchor}"`.
   - Crea una entrada por capítulo, con `chapter.title` y el href de `chapter.anchor`.
-  - Sus hijos son los bloques `heading` de nivel 2 del capítulo, con `runs_text(runs)` como título.
+  - Sus hijos son los bloques `heading` del capítulo con el nivel más alto que haya en él (el número menor, a partir de 2), con `runs_text(runs)` como título. Normalmente es el nivel 2; si un capítulo no tiene títulos de nivel 2, son los de nivel 3, y así sucesivamente. En la enciclopedia, con "hijos de nivel 2", 170 de los 225 capítulos quedaban sin hijos.
 
 ### 5.21 `reflow/pipeline.py`
 

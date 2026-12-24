@@ -233,6 +233,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
   - `render_clip` con `Rect(0, 0, 100, 50)` y `max_side=200` → 200×100 ±1.
   - `render_clip` con un clip fuera de la página o de 0,5 pt de ancho → `None`.
   - El límite de 300 DPI se respeta: `render_clip` con `Rect(0, 0, 10, 10)` y `max_side=2000` produce ≤ 42 px por lado (MuPDF redondea los bordes hacia fuera, así que en otra posición podría dar 43).
+  - Con 40 recortes en posiciones fraccionarias (de unos 340×170 pt) y `max_side=1264`, el lado mayor nunca supera 1264 (antes daba 1265).
 
   **Verificación:** `uv run pytest -q tests/test_imaging.py`.
 
@@ -507,7 +508,9 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
   `build_toc`:
 
   - hrefs con `#anchor`;
-  - hijos solo de nivel 2.
+  - con títulos de nivel 2 y 3, los hijos son solo los de nivel 2;
+  - un capítulo sin nivel 2 lleva como hijos los títulos de nivel 3 (no los de 4);
+  - un capítulo sin subtítulos no tiene hijos.
 
   `convert_reflow` sobre `make_text_pdf(with_figure=True)`, con `Options(jobs=1, box_width=600, box_height=800)`:
 
@@ -521,7 +524,10 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
   `convert_reflow` con `outline=True`:
 
   - los capítulos salen de los marcadores;
-  - las secciones quedan como hijos.
+  - las secciones quedan como hijos;
+  - con marcadores renombrados a `"Parte A"`, `"Parte B"` y `"Parte C"` (distintos del texto), los capítulos llevan esos títulos y sus hijos son `"Capítulo 1"`, `"Capítulo 2"` y `"Capítulo 3"`.
+
+  `convert_reflow` con la misma imagen en 2 páginas (no es decorativa): el manifiesto tiene un solo recurso de figura y los dos `<img>` apuntan a él.
 
   `convert_reflow` sobre un PDF sin texto (una página vectorial: `page.draw_rect(...)`):
 
