@@ -110,7 +110,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_options.py tests/test_progress.py`.
 
-- [ ] 3. Escritor de EPUB
+- [x] 3. Escritor de EPUB
 
   **Depende de:** 1, 4. **Referencias:** §5.8–5.11, §7.
 
