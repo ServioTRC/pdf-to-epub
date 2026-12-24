@@ -8,6 +8,7 @@ import pytest
 
 from pdf2epub import cli
 from pdf2epub.cli import main
+from pdf2epub.validate import ValidationResult
 from pdf_factory import make_broken_pdf, make_comic_pdf, make_encrypted_pdf
 
 _DEFAULT_ARGS = ["--size", "300x460", "--jobs", "1", "--no-validate"]
@@ -211,3 +212,121 @@ def test_epubcheck_runs_and_passes(tmp_path: Path, capsys: pytest.CaptureFixture
     assert code == 0
     combined = out + err
     assert "epubcheck: sin errores ni avisos" in combined
+
+
+def test_overwrite_with_failing_pages_keeps_existing_epub(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pdf = make_comic_pdf(tmp_path / "comic.pdf", n_pages=6)
+    out_dir = tmp_path / "out"
+    _run([str(pdf), "-o", str(out_dir), *_DEFAULT_ARGS], capsys)
+    assert (out_dir / "comic.epub").exists()
+
+    code, out, _err = _run(
+        [str(pdf), "-o", str(out_dir), "--overwrite", "--pages", "99", *_DEFAULT_ARGS], capsys
+    )
+    assert code == 1
+    assert "ERROR" in out
+    assert (out_dir / "comic.epub").exists()
+
+
+def test_existing_outputs_filters_similar_names(tmp_path: Path) -> None:
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    (out_dir / "historia.epub").write_bytes(b"x")
+    (out_dir / "historia_parte1de2.epub").write_bytes(b"x")
+    (out_dir / "historia_partes_de_la_guerra.epub").write_bytes(b"x")
+
+    result = cli.existing_outputs(out_dir, "historia")
+    assert {p.name for p in result} == {"historia.epub", "historia_parte1de2.epub"}
+
+
+def test_directory_in_place_of_output_does_not_stop_batch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    make_comic_pdf(tmp_path / "dos.pdf", n_pages=2)
+    make_comic_pdf(tmp_path / "uno.pdf", n_pages=2)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+    (out_dir / "dos.epub").mkdir()
+
+    code, out, _err = _run(
+        [
+            str(tmp_path / "dos.pdf"),
+            str(tmp_path / "uno.pdf"),
+            "-o",
+            str(out_dir),
+            "--overwrite",
+            *_DEFAULT_ARGS,
+        ],
+        capsys,
+    )
+    assert code == 1
+    assert (out_dir / "uno.epub").exists()
+    assert "Resumen" in out
+
+
+def test_epubcheck_only_warnings_keeps_ok_status(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pdf = make_comic_pdf(tmp_path / "comic.pdf", n_pages=2)
+    out_dir = tmp_path / "out"
+
+    monkeypatch.setattr(
+        cli,
+        "run_epubcheck",
+        lambda path, timeout=900: ValidationResult(0, 0, 3, ("WARNING(X) a: b",)),
+    )
+
+    code, out, err = _run(
+        [str(pdf), "-o", str(out_dir), "--size", "300x460", "--jobs", "1"], capsys
+    )
+    assert code == 0
+    combined = out + err
+    assert "epubcheck: 0 errores, 3 avisos" in combined
+    assert "OK" in out
+
+
+def test_epubcheck_fatal_sets_error_status(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pdf = make_comic_pdf(tmp_path / "comic.pdf", n_pages=2)
+    out_dir = tmp_path / "out"
+
+    monkeypatch.setattr(
+        cli,
+        "run_epubcheck",
+        lambda path, timeout=900: ValidationResult(1, 0, 0, ("FATAL(X) a: b",)),
+    )
+
+    code, out, err = _run(
+        [str(pdf), "-o", str(out_dir), "--size", "300x460", "--jobs", "1"], capsys
+    )
+    assert code == 1
+    combined = out + err
+    assert "1 errores" in combined
+    assert "ERROR" in out
+
+
+def test_same_output_path_from_two_pdfs_is_an_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    make_comic_pdf(tmp_path / "a" / "comic.pdf", n_pages=2)
+    make_comic_pdf(tmp_path / "b" / "comic.pdf", n_pages=2)
+    out_dir = tmp_path / "out"
+
+    code, out, _err = _run(
+        [str(tmp_path), "--recursive", "-o", str(out_dir), *_DEFAULT_ARGS], capsys
+    )
+    assert code == 1
+    assert "mismo EPUB" in out
+
+
+def test_quality_not_a_number_exits_with_code_2(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc_info:
+        main(["dummy.pdf", "--quality", "abc"])
+    assert exc_info.value.code == 2
+    captured = capsys.readouterr()
+    assert "no es un número entero" in captured.err

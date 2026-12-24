@@ -40,6 +40,17 @@ from pdf2epub.validate import epubcheck_available, run_epubcheck
 _LANGUAGE_RE = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
 
 
+def _int_arg(text: str) -> int:
+    """Convierte un argumento de línea de órdenes a entero (§8.1).
+
+    Da un mensaje en español en lugar del que produce ``int`` directamente.
+    """
+    try:
+        return int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{text}' no es un número entero") from None
+
+
 @dataclass
 class _Report:
     """Resultado de procesar una entrada (un PDF o una ruta problemática)."""
@@ -91,7 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--quality",
         metavar="N",
-        type=int,
+        type=_int_arg,
         default=DEFAULT_QUALITY,
         help="calidad JPEG, 40-95 (85)",
     )
@@ -103,7 +114,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-part-mb",
         metavar="N",
-        type=int,
+        type=_int_arg,
         default=DEFAULT_MAX_PART_MB,
         help="tamaño máximo por EPUB fijo en MB; 0 = sin dividir (200)",
     )
@@ -130,7 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--jobs",
         metavar="N",
-        type=int,
+        type=_int_arg,
         default=DEFAULT_JOBS,
         help=f"procesos en paralelo ({DEFAULT_JOBS})",
     )
@@ -245,12 +256,21 @@ def collect_inputs(
 
 
 def existing_outputs(out_dir: Path, stem: str) -> list[Path]:
-    """Devuelve los EPUB (completo y/o partes) que ya existen para ``stem`` (§8.3)."""
+    """Devuelve los EPUB (completo y/o partes) que ya existen para ``stem`` (§8.3).
+
+    El filtro por expresión regular evita atrapar libros como
+    ``historia_partes_de_la_guerra.epub``, que el patrón de ``glob`` por sí
+    solo confundiría con una parte de ``historia.epub``.
+    """
     result: list[Path] = []
     single = out_dir / f"{stem}.epub"
     if single.exists():
         result.append(single)
-    result.extend(sorted(out_dir.glob(glob.escape(stem) + "_parte*de*.epub")))
+    part_re = re.compile(re.escape(stem) + r"_parte\d+de\d+\.epub")
+    parts = sorted(
+        p for p in out_dir.glob(glob.escape(stem) + "_parte*de*.epub") if part_re.fullmatch(p.name)
+    )
+    result.extend(parts)
     return result
 
 
@@ -288,35 +308,58 @@ def _run_epubcheck_on(written: Sequence[Path]) -> tuple[bool, list[str]]:
         result = run_epubcheck(w)
         if result is None:
             continue
-        if result.ok:
+        if result.fatals == 0 and result.errors == 0 and result.warnings == 0:
             lines.append("  epubcheck: sin errores ni avisos")
         else:
-            lines.append(f"  epubcheck: {result.errors} errores, {result.warnings} avisos")
+            lines.append(
+                f"  epubcheck: {result.fatals + result.errors} errores, {result.warnings} avisos"
+            )
             lines.extend(f"    {msg}" for msg in result.messages[:10])
+        if not result.ok:
             all_ok = False
     return all_ok, lines
 
 
-def _process_pdf(pdf: Path, options: Options, do_validate: bool) -> _Report:
-    """Procesa un solo PDF: lo analiza, lo convierte (o solo lo inspecciona) y valida (§8.3)."""
+def _process_pdf(
+    pdf: Path, options: Options, do_validate: bool, used_out_paths: set[Path]
+) -> _Report:
+    """Procesa un solo PDF: lo analiza, lo convierte (o solo lo inspecciona) y valida (§8.3).
+
+    Todo el procesamiento, incluidos los borrados, va dentro del mismo
+    ``try``: un error de un PDF nunca detiene el lote. ``used_out_paths`` es
+    el conjunto de rutas de salida ya usadas por otros PDFs de este mismo
+    lote, para detectar colisiones.
+    """
     name = pdf.name
     out_dir = options.output_dir or pdf.parent
     out_path = out_dir / f"{pdf.stem}.epub"
     start = time.monotonic()
 
-    if not options.inspect:
-        existing = existing_outputs(out_dir, pdf.stem)
-        if existing:
-            if not options.overwrite:
-                return _Report(name=name, status="OMITIDO", detail="ya existe")
-            for f in existing:
-                f.unlink()
-
     try:
+        resolved_out = out_path.resolve()
+        if not options.inspect:
+            if resolved_out in used_out_paths:
+                raise Pdf2EpubError(
+                    f"otro PDF del lote produce el mismo EPUB ({out_path.name}); "
+                    "usa -o con otra carpeta"
+                )
+            used_out_paths.add(resolved_out)
+
+        stale: list[Path] = []
+        if not options.inspect:
+            existing = existing_outputs(out_dir, pdf.stem)
+            if existing:
+                if not options.overwrite:
+                    return _Report(name=name, status="OMITIDO", detail="ya existe")
+                stale = existing
+
         doc = open_pdf(pdf)
         try:
             page_count = doc.page_count
-            indices = resolve_pages(options.pages_spec, page_count)
+            try:
+                indices = resolve_pages(options.pages_spec, page_count)
+            except ValueError as exc:
+                raise Pdf2EpubError(str(exc)) from exc
             sample_idx = [indices[i] for i in sample_indices(len(indices))]
             stats = analyze(doc, sample_idx)
             layout = options.layout if options.layout != "auto" else decide_layout(stats)
@@ -354,6 +397,15 @@ def _process_pdf(pdf: Path, options: Options, do_validate: bool) -> _Report:
             total_size += size
             print(f"  → {w} ({size / 1_000_000:.1f} MB)", file=sys.stderr)
 
+        written_resolved = {w.resolve() for w in written}
+        for f in stale:
+            if f.resolve() in written_resolved:
+                continue
+            try:
+                f.unlink()
+            except OSError as exc:
+                print(f"  AVISO: no se pudo borrar {f}: {exc}", file=sys.stderr)
+
         status = "OK"
         detail = ""
         if do_validate:
@@ -374,9 +426,6 @@ def _process_pdf(pdf: Path, options: Options, do_validate: bool) -> _Report:
             detail=detail,
         )
     except Pdf2EpubError as exc:
-        print(f"  ERROR: {exc}", file=sys.stderr)
-        return _Report(name=name, status="ERROR", detail=str(exc))
-    except ValueError as exc:
         print(f"  ERROR: {exc}", file=sys.stderr)
         return _Report(name=name, status="ERROR", detail=str(exc))
     except Exception as exc:  # noqa: BLE001 - se informa como error inesperado
@@ -447,10 +496,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             _Report(name=raw, status="ERROR", detail=msg) for raw, msg in problems
         ]
 
+        used_out_paths: set[Path] = set()
         total = len(pdfs)
         for k, pdf in enumerate(pdfs, start=1):
             print(f"[{k}/{total}] {pdf.name}", file=sys.stderr)
-            reports.append(_process_pdf(pdf, options, do_validate))
+            reports.append(_process_pdf(pdf, options, do_validate, used_out_paths))
 
         _print_summary(reports)
 
