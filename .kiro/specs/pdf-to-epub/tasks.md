@@ -215,7 +215,7 @@ Cada tarea se puede ejecutar por separado con `design.md` como referencia. Las s
 
   **Verificación:** `uv run pytest -q tests/test_metadata.py`.
 
-- [ ] 7. Renderizado de imágenes
+- [x] 7. Renderizado de imágenes
 
   **Depende de:** 1. **Referencias:** §5.7.
 
